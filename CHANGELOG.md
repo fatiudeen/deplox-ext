@@ -4,6 +4,12 @@ Public release history for Deplox server agent (`deploxd`) releases. Stable rele
 
 See [GitHub Releases](https://github.com/fatiudeen/deplox-ext/releases) for downloadable checksums and installer snapshots.
 
+## v0.0.5 (2026-12-25)
+
+- Published `deploxd` `v0.0.5` (`linux/amd64`, `linux/arm64`) to `https://get.deplox.cloud/releases/v0.0.5/`.
+- Updated `install/install-deploxd.sh`, `install/VERSION`, and `install/SHA256SUMS`.
+- See the [v0.0.5 release](https://github.com/fatiudeen/deplox-ext/releases/tag/v0.0.5) for verification checksums.
+
 ## v0.0.4 (2026-12-25)
 
 - Published `deploxd` `v0.0.4` (`linux/amd64`, `linux/arm64`) to `https://get.deplox.cloud/releases/v0.0.4/`.
