@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Deplox Documentation
+    url: https://docs.deplox.cloud
+    about: Product guides, troubleshooting, and developer API reference.
+  - name: Security Policy
+    url: https://github.com/fatiudeen/deplox-ext/blob/main/SECURITY.md
+    about: Report security vulnerabilities privately instead of opening a public issue.

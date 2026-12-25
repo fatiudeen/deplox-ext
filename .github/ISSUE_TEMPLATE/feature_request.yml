@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest a new capability or improvement for Deplox.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or goal
+      description: Describe the workflow problem you are trying to solve.
+      placeholder: I'm trying to ... and currently ...
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed workflow or solution
+      description: How would you like this to work inside Deplox?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered (optional)
+      description: Mention any workarounds or alternatives you have tried.
