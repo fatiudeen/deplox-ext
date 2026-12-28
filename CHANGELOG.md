@@ -4,6 +4,27 @@ Public release history for Deplox server agent (`deploxd`) releases. Stable rele
 
 See [GitHub Releases](https://github.com/fatiudeen/deplox-ext/releases) for downloadable checksums and installer snapshots.
 
+## v0.0.11 (2026-12-28)
+
+### Added
+- **Expanded Linux distribution support:** Added RHEL/DNF-based distribution support in the `deploxd` installer and host capability manager.
+- **Agent crash diagnostics:** Added scrubbed crash reporting on daemon restart to surface unexpected agent exits to platform operators.
+- **Scoped volume files & read-only host disk insights:** Added kernel-confined volume file operations (including safe `.zip` and `.tar.gz` extraction and optional hard quota enforcement), bounded disk usage scans, diagnostic flags (oversized logs, world-writable files, broken symlinks, root-owned entries), and a strictly read-only host disk inspector with sensitive runtime file protection.
+
+### Security
+- **EdgeProxy anti-probe hardening:** Dropped unknown-host traffic, blocked common vulnerability scanner paths, enforced proxy security headers (`X-Content-Type-Options: nosniff`), and restricted trusted forwarded-IP headers to configured proxy CIDRs.
+- **Static site path-traversal protection:** Hardened static site and public folder serving with kernel-enforced root confinement to block encoded path traversal and escaping symlinks.
+- **Archive extraction hardening:** Blocked zip-slip paths, absolute entries, symlinks, special device nodes, and excessive decompression ratios during volume archive extraction.
+- **Container runtime & egress hardening:** Enforced `no-new-privileges`, dropped default Linux capabilities, container PID limits, host bind-mount restrictions, and outbound SSRF protection for HTTP cron jobs and S3 backup transfers.
+- **Two-tier host capability taxonomy:** Separated automatic baseline hardening (`sysctl`, Fail2ban, log cleanup, security updates without auto-reboot) from consent-required firewall and SSH changes.
+- **Networking dependency updates:** Updated Go networking libraries to remediate reported CVEs.
+
+### Release Artifacts
+
+- Published `deploxd` `v0.0.11` (`linux/amd64`, `linux/arm64`) to `https://get.deplox.cloud/releases/v0.0.11/`.
+- Updated `install/install-deploxd.sh`, `install/VERSION`, and `install/SHA256SUMS`.
+- See the [v0.0.11 release](https://github.com/fatiudeen/deplox-ext/releases/tag/v0.0.11) for verification checksums.
+
 ## v0.0.10 (2026-12-28)
 
 ### Added
