@@ -351,8 +351,8 @@ if [ "${INSTALL_SYSTEMD}" -eq 1 ]; then
     echo "ERROR: --install-systemd requested, but systemctl was not found." >&2
     exit 1
   fi
-  mkdir -p /etc/deplox /var/lib/deplox/data /var/lib/deplox/volumes /var/lib/deplox/certs
-  chmod 0700 /etc/deplox /var/lib/deplox /var/lib/deplox/data /var/lib/deplox/volumes /var/lib/deplox/certs
+  mkdir -p /etc/deplox /var/lib/deplox/data /var/lib/deplox/volumes /var/lib/deplox/certs /var/lib/deplox/crashes
+  chmod 0700 /etc/deplox /var/lib/deplox /var/lib/deplox/data /var/lib/deplox/volumes /var/lib/deplox/certs /var/lib/deplox/crashes
   {
     printf "DEPLOX_SERVER_URL=%s\n" "${SERVER_URL}"
     printf "DEPLOX_DAEMON_TOKEN=%s\n" "${DAEMON_TOKEN}"
@@ -361,6 +361,7 @@ if [ "${INSTALL_SYSTEMD}" -eq 1 ]; then
     printf "DEPLOX_PROXY_TLS_ADDR=%s\n" "${PROXY_TLS_ADDR}"
     printf "DEPLOX_TLS_MODE=%s\n" "${TLS_MODE}"
     printf "DEPLOX_TLS_EMAIL=%s\n" "${TLS_EMAIL}"
+    printf "DEPLOX_CRASH_REPORTING=%s\n" "${DEPLOX_CRASH_REPORTING:-true}"
     printf "DEPLOX_DATA_DIR=/var/lib/deplox/data\n"
     printf "DEPLOX_VOLUME_DIR=/var/lib/deplox/volumes\n"
     printf "DEPLOX_CERT_DIR=/var/lib/deplox/certs\n"
