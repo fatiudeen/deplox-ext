@@ -12,6 +12,8 @@ NODE_ID="${DEPLOX_NODE_ID:-}"
 PUBLIC_IP="${DEPLOX_PUBLIC_IP:-}"
 PROXY_ADDR="${DEPLOX_PROXY_ADDR:-:80}"
 PROXY_TLS_ADDR="${DEPLOX_PROXY_TLS_ADDR:-:443}"
+EXTERNAL_PROXY="${DEPLOX_EXTERNAL_PROXY:-0}"
+TRUSTED_PROXIES="${DEPLOX_TRUSTED_PROXIES:-}"
 TLS_MODE="${DEPLOX_TLS_MODE:-auto}"
 TLS_EMAIL="${DEPLOX_TLS_EMAIL:-}"
 INSTALL_SYSTEMD=0
@@ -30,8 +32,10 @@ Options:
   --token <token>           Node join/daemon token (env: DEPLOX_DAEMON_TOKEN)
   --node-id <id>            Node identifier (env: DEPLOX_NODE_ID, default: hostname)
   --public-ip <ip>          Explicit public IPv4 address (env: DEPLOX_PUBLIC_IP)
-  --proxy-addr <addr>       EdgeProxy HTTP listen addr (env: DEPLOX_PROXY_ADDR, default: :80)
-  --proxy-tls-addr <addr>   EdgeProxy HTTPS listen addr (env: DEPLOX_PROXY_TLS_ADDR, default: :443)
+  --proxy-addr <addr>       EdgeProxy HTTP listen addr (env: DEPLOX_PROXY_ADDR, default: :80 or 127.0.0.1:8088 with --external-proxy)
+  --proxy-tls-addr <addr>   EdgeProxy HTTPS listen addr (env: DEPLOX_PROXY_TLS_ADDR, default: :443, or 'none' to disable)
+  --external-proxy          Run downstream behind Nginx/Traefik/Caddy/cloudflared (defaults to 127.0.0.1:8088, TLS off)
+  --trusted-proxies <cidrs> Comma-separated trusted proxy CIDRs (env: DEPLOX_TRUSTED_PROXIES)
   --tls-mode <mode>         EdgeProxy TLS mode: local, acme, auto (env: DEPLOX_TLS_MODE, default: auto)
   --tls-email <email>       ACME registration email (env: DEPLOX_TLS_EMAIL)
   --install-systemd         Write /etc/deplox/deploxd.env and enable systemd service (auto-enabled when --token is set)
@@ -105,6 +109,19 @@ while [ "$#" -gt 0 ]; do
       ;;
     --proxy-tls-addr=*)
       PROXY_TLS_ADDR="${1#*=}"
+      shift
+      ;;
+    --external-proxy)
+      EXTERNAL_PROXY=1
+      shift
+      ;;
+    --trusted-proxies)
+      require_value "$@"
+      TRUSTED_PROXIES="$2"
+      shift 2
+      ;;
+    --trusted-proxies=*)
+      TRUSTED_PROXIES="${1#*=}"
       shift
       ;;
     --tls-mode)
@@ -188,6 +205,98 @@ case "${SERVER_URL_TRIMMED}" in
     SERVER_URL="${DEFAULT_SERVER_URL}"
     ;;
 esac
+
+if [ "${EXTERNAL_PROXY}" = "true" ]; then
+  EXTERNAL_PROXY=1
+fi
+case "${PROXY_TLS_ADDR}" in
+  none|NONE|off|OFF)
+    PROXY_TLS_ADDR=""
+    ;;
+esac
+
+if [ "${EXTERNAL_PROXY}" = "1" ]; then
+  if [ "${PROXY_ADDR}" = ":80" ]; then
+    PROXY_ADDR="127.0.0.1:8088"
+  fi
+  PROXY_TLS_ADDR=""
+  if [ -z "${TRUSTED_PROXIES}" ]; then
+    TRUSTED_PROXIES="127.0.0.1/32,::1/128"
+  fi
+fi
+
+detect_port_owner() {
+  PORT_NUM="$1"
+  if command -v ss >/dev/null 2>&1; then
+    OWNER_LINE="$(ss -tlnpH "sport = :${PORT_NUM}" 2>/dev/null || ss -tlnp "sport = :${PORT_NUM}" 2>/dev/null | tail -n +2 || true)"
+    if [ -n "${OWNER_LINE}" ]; then
+      if printf '%s' "${OWNER_LINE}" | grep -Eq 'deploxd|deplox-agent'; then
+        return 1
+      fi
+      PROC_NAME="$(printf '%s' "${OWNER_LINE}" | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | head -n 1)"
+      if [ -n "${PROC_NAME}" ]; then
+        printf '%s' "${PROC_NAME}"
+      else
+        printf 'another process'
+      fi
+      return 0
+    fi
+  elif command -v lsof >/dev/null 2>&1; then
+    OWNER_LINE="$(lsof -iTCP:"${PORT_NUM}" -sTCP:LISTEN -n -P 2>/dev/null | tail -n +2 || true)"
+    if [ -n "${OWNER_LINE}" ]; then
+      if printf '%s' "${OWNER_LINE}" | grep -Eq 'deploxd|deplox-agent'; then
+        return 1
+      fi
+      PROC_NAME="$(printf '%s' "${OWNER_LINE}" | awk 'NR==1 {print $1}')"
+      printf '%s' "${PROC_NAME:-another process}"
+      return 0
+    fi
+  fi
+  return 1
+}
+
+if [ "${EXTERNAL_PROXY}" != "1" ]; then
+  PORT_CONFLICT=""
+  if [ "${PROXY_ADDR}" = ":80" ] || [ "${PROXY_ADDR}" = "0.0.0.0:80" ]; then
+    if OWNER80="$(detect_port_owner 80)"; then
+      PORT_CONFLICT="port 80 (${OWNER80})"
+    fi
+  fi
+  if [ "${PROXY_TLS_ADDR}" = ":443" ] || [ "${PROXY_TLS_ADDR}" = "0.0.0.0:443" ]; then
+    if OWNER443="$(detect_port_owner 443)"; then
+      if [ -n "${PORT_CONFLICT}" ]; then
+        PORT_CONFLICT="${PORT_CONFLICT} and port 443 (${OWNER443})"
+      else
+        PORT_CONFLICT="port 443 (${OWNER443})"
+      fi
+    fi
+  fi
+  if [ -n "${PORT_CONFLICT}" ]; then
+    echo "==> [Deplox] Detected ${PORT_CONFLICT} already in use on this server."
+    if [ -t 0 ]; then
+      echo "    Choose how to proceed:"
+      echo "      [1] Install in External Proxy mode (127.0.0.1:8088, direct TLS off)"
+      echo "      [2] Cancel"
+      printf "    Selection [1/2]: "
+      read -r CHOICE || CHOICE="2"
+      if [ "${CHOICE}" = "1" ]; then
+        EXTERNAL_PROXY=1
+        PROXY_ADDR="127.0.0.1:8088"
+        PROXY_TLS_ADDR=""
+        if [ -z "${TRUSTED_PROXIES}" ]; then
+          TRUSTED_PROXIES="127.0.0.1/32,::1/128"
+        fi
+        echo "==> [Deplox] Switching to External Proxy mode (${PROXY_ADDR}, trusted proxies: ${TRUSTED_PROXIES})."
+      else
+        echo "ERROR: Cancelled to avoid conflicting with ${PORT_CONFLICT}." >&2
+        exit 1
+      fi
+    else
+      echo "ERROR: ${PORT_CONFLICT} is already in use. Re-run with --external-proxy (defaults to 127.0.0.1:8088, direct TLS off) to coexist cleanly behind your existing proxy." >&2
+      exit 1
+    fi
+  fi
+fi
 
 if [ "${INSTALL_SYSTEMD}" -eq 0 ] && [ "${NO_SYSTEMD}" -eq 0 ] && [ -n "${DAEMON_TOKEN}" ] && command -v systemctl >/dev/null 2>&1; then
   INSTALL_SYSTEMD=1
@@ -338,6 +447,11 @@ if [ -n "${PROXY_ADDR}" ]; then
 fi
 if [ -n "${PROXY_TLS_ADDR}" ]; then
   LAUNCH_CMD="${LAUNCH_CMD} --proxy-tls-addr ${PROXY_TLS_ADDR}"
+else
+  LAUNCH_CMD="${LAUNCH_CMD} --proxy-tls-addr none"
+fi
+if [ "${EXTERNAL_PROXY}" = "1" ]; then
+  LAUNCH_CMD="${LAUNCH_CMD} --external-proxy"
 fi
 if [ -n "${TLS_MODE}" ]; then
   LAUNCH_CMD="${LAUNCH_CMD} --tls-mode ${TLS_MODE}"
@@ -359,6 +473,14 @@ if [ "${INSTALL_SYSTEMD}" -eq 1 ]; then
     printf "DEPLOX_PUBLIC_IP=%s\n" "${PUBLIC_IP}"
     printf "DEPLOX_PROXY_ADDR=%s\n" "${PROXY_ADDR}"
     printf "DEPLOX_PROXY_TLS_ADDR=%s\n" "${PROXY_TLS_ADDR}"
+    if [ "${EXTERNAL_PROXY}" = "1" ]; then
+      printf "DEPLOX_EXTERNAL_PROXY=true\n"
+    else
+      printf "DEPLOX_EXTERNAL_PROXY=false\n"
+    fi
+    if [ -n "${TRUSTED_PROXIES}" ]; then
+      printf "DEPLOX_TRUSTED_PROXIES=%s\n" "${TRUSTED_PROXIES}"
+    fi
     printf "DEPLOX_TLS_MODE=%s\n" "${TLS_MODE}"
     printf "DEPLOX_TLS_EMAIL=%s\n" "${TLS_EMAIL}"
     printf "DEPLOX_CRASH_REPORTING=%s\n" "${DEPLOX_CRASH_REPORTING:-true}"
