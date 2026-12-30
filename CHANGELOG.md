@@ -4,6 +4,18 @@ Public release history for Deplox server agent (`deploxd`) releases. Stable rele
 
 See [GitHub Releases](https://github.com/fatiudeen/deplox-ext/releases) for downloadable checksums and installer snapshots.
 
+## v0.0.12 (2026-12-30)
+
+### Added
+- **Host-Enforced Agent Kill-Switches:** Added local-only switches (`DEPLOX_ALLOW_HOST_TERMINAL`, `DEPLOX_ALLOW_CONTAINER_EXEC`, `DEPLOX_ALLOW_AUTO_UPDATE`, `DEPLOX_ALLOW_FILE_INSPECT`, `DEPLOX_ALLOW_HOST_REBOOT`) in the agent environment configuration and `--strict-trust` / `--disable-*` installer flags so server owners can lock remote operations locally.
+- **VPS-Local Secret Files:** Added confined loading of local `.env` secret files directly on the server during container launch so secrets never need to leave the server; blocked remote file browsing of local secrets and vault credential directories.
+
+### Release Artifacts
+
+- Published `deploxd` `v0.0.12` (`linux/amd64`, `linux/arm64`) to `https://get.deplox.cloud/releases/v0.0.12/`.
+- Updated `install/install-deploxd.sh`, `install/VERSION`, and `install/SHA256SUMS`.
+- See the [v0.0.12 release](https://github.com/fatiudeen/deplox-ext/releases/tag/v0.0.12) for verification checksums.
+
 ## v0.0.11 (2026-12-28)
 
 ### Added

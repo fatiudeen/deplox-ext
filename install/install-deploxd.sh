@@ -16,6 +16,11 @@ EXTERNAL_PROXY="${DEPLOX_EXTERNAL_PROXY:-0}"
 TRUSTED_PROXIES="${DEPLOX_TRUSTED_PROXIES:-}"
 TLS_MODE="${DEPLOX_TLS_MODE:-auto}"
 TLS_EMAIL="${DEPLOX_TLS_EMAIL:-}"
+ALLOW_HOST_TERMINAL="${DEPLOX_ALLOW_HOST_TERMINAL:-true}"
+ALLOW_CONTAINER_EXEC="${DEPLOX_ALLOW_CONTAINER_EXEC:-true}"
+ALLOW_AUTO_UPDATE="${DEPLOX_ALLOW_AUTO_UPDATE:-true}"
+ALLOW_FILE_INSPECT="${DEPLOX_ALLOW_FILE_INSPECT:-true}"
+ALLOW_HOST_REBOOT="${DEPLOX_ALLOW_HOST_REBOOT:-true}"
 INSTALL_SYSTEMD=0
 NO_SYSTEMD=0
 VERSION="${DEPLOX_VERSION:-latest}"
@@ -38,6 +43,12 @@ Options:
   --trusted-proxies <cidrs> Comma-separated trusted proxy CIDRs (env: DEPLOX_TRUSTED_PROXIES)
   --tls-mode <mode>         EdgeProxy TLS mode: local, acme, auto (env: DEPLOX_TLS_MODE, default: auto)
   --tls-email <email>       ACME registration email (env: DEPLOX_TLS_EMAIL)
+  --strict-trust            Disable all host kill-switches (terminal, exec, auto-update, file inspect, reboot)
+  --disable-host-terminal   Block remote host PTY terminal on this VPS (DEPLOX_ALLOW_HOST_TERMINAL=false)
+  --disable-container-exec  Block remote container shell/exec on this VPS (DEPLOX_ALLOW_CONTAINER_EXEC=false)
+  --disable-auto-update     Block remote deploxd binary upgrades (DEPLOX_ALLOW_AUTO_UPDATE=false)
+  --disable-file-inspect    Block remote file browsing/edits on this VPS (DEPLOX_ALLOW_FILE_INSPECT=false)
+  --disable-host-reboot     Block remote host reboots (DEPLOX_ALLOW_HOST_REBOOT=false)
   --install-systemd         Write /etc/deplox/deploxd.env and enable systemd service (auto-enabled when --token is set)
   --no-systemd              Skip systemd unit installation even when --token is provided
   --version <tag|latest>    Release tag to install (env: DEPLOX_VERSION, default: latest)
@@ -140,6 +151,34 @@ while [ "$#" -gt 0 ]; do
       ;;
     --tls-email=*)
       TLS_EMAIL="${1#*=}"
+      shift
+      ;;
+    --strict-trust)
+      ALLOW_HOST_TERMINAL=false
+      ALLOW_CONTAINER_EXEC=false
+      ALLOW_AUTO_UPDATE=false
+      ALLOW_FILE_INSPECT=false
+      ALLOW_HOST_REBOOT=false
+      shift
+      ;;
+    --disable-host-terminal)
+      ALLOW_HOST_TERMINAL=false
+      shift
+      ;;
+    --disable-container-exec)
+      ALLOW_CONTAINER_EXEC=false
+      shift
+      ;;
+    --disable-auto-update)
+      ALLOW_AUTO_UPDATE=false
+      shift
+      ;;
+    --disable-file-inspect)
+      ALLOW_FILE_INSPECT=false
+      shift
+      ;;
+    --disable-host-reboot)
+      ALLOW_HOST_REBOOT=false
       shift
       ;;
     --install-systemd)
@@ -465,8 +504,8 @@ if [ "${INSTALL_SYSTEMD}" -eq 1 ]; then
     echo "ERROR: --install-systemd requested, but systemctl was not found." >&2
     exit 1
   fi
-  mkdir -p /etc/deplox /var/lib/deplox/data /var/lib/deplox/volumes /var/lib/deplox/certs /var/lib/deplox/crashes
-  chmod 0700 /etc/deplox /var/lib/deplox /var/lib/deplox/data /var/lib/deplox/volumes /var/lib/deplox/certs /var/lib/deplox/crashes
+  mkdir -p /etc/deplox /etc/deplox/local-secrets /var/lib/deplox/data /var/lib/deplox/volumes /var/lib/deplox/certs /var/lib/deplox/crashes
+  chmod 0700 /etc/deplox /etc/deplox/local-secrets /var/lib/deplox /var/lib/deplox/data /var/lib/deplox/volumes /var/lib/deplox/certs /var/lib/deplox/crashes
   {
     printf "DEPLOX_SERVER_URL=%s\n" "${SERVER_URL}"
     printf "DEPLOX_DAEMON_TOKEN=%s\n" "${DAEMON_TOKEN}"
@@ -484,6 +523,11 @@ if [ "${INSTALL_SYSTEMD}" -eq 1 ]; then
     printf "DEPLOX_TLS_MODE=%s\n" "${TLS_MODE}"
     printf "DEPLOX_TLS_EMAIL=%s\n" "${TLS_EMAIL}"
     printf "DEPLOX_CRASH_REPORTING=%s\n" "${DEPLOX_CRASH_REPORTING:-true}"
+    printf "DEPLOX_ALLOW_HOST_TERMINAL=%s\n" "${ALLOW_HOST_TERMINAL}"
+    printf "DEPLOX_ALLOW_CONTAINER_EXEC=%s\n" "${ALLOW_CONTAINER_EXEC}"
+    printf "DEPLOX_ALLOW_AUTO_UPDATE=%s\n" "${ALLOW_AUTO_UPDATE}"
+    printf "DEPLOX_ALLOW_FILE_INSPECT=%s\n" "${ALLOW_FILE_INSPECT}"
+    printf "DEPLOX_ALLOW_HOST_REBOOT=%s\n" "${ALLOW_HOST_REBOOT}"
     printf "DEPLOX_DATA_DIR=/var/lib/deplox/data\n"
     printf "DEPLOX_VOLUME_DIR=/var/lib/deplox/volumes\n"
     printf "DEPLOX_CERT_DIR=/var/lib/deplox/certs\n"
@@ -514,7 +558,8 @@ WantedBy=multi-user.target
 EOF
 
   systemctl daemon-reload
-  systemctl enable --now deploxd
+  systemctl enable deploxd
+  systemctl restart deploxd
   echo "==> [Deplox] systemd service deploxd.service installed and started."
   exit 0
 fi
