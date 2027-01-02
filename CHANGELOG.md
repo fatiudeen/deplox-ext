@@ -4,6 +4,19 @@ Public release history for Deplox server agent (`deploxd`) releases. Stable rele
 
 See [GitHub Releases](https://github.com/fatiudeen/deplox-ext/releases) for downloadable checksums and installer snapshots.
 
+## v0.1.0 (2027-01-02)
+
+### Added
+- **Release channels & prerelease guards:** Added `stable`, `rc`, and `dev` update channels so production servers tracking `stable` automatically refuse prerelease builds.
+- **Chunked CLI source & static uploads:** Added host-side staged uploads with size limits, checksum verification, service-ownership checks, confined archive extraction, automatic cleanup of abandoned uploads, local-context container builds, and atomic static site publishing.
+- **Forced fresh image pulls:** Supported pulling fresh container images on explicit image redeploys so mutable tags do not reuse stale cached layers.
+
+### Release Artifacts
+
+- Published `deploxd` `v0.1.0` (`linux/amd64`, `linux/arm64`) to `https://get.deplox.cloud/releases/v0.1.0/`.
+- Updated `install/install-deploxd.sh`, `install/VERSION`, and `install/SHA256SUMS`.
+- See the [v0.1.0 release](https://github.com/fatiudeen/deplox-ext/releases/tag/v0.1.0) for verification checksums.
+
 ## v0.0.12 (2026-12-30)
 
 ### Added
